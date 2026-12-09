@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <vector>
 #include <string>
-#include "game_data.h"
+#include "../sdk/game_data.h"
 #include <windows.h>
 
 // Fix for MinGW/GCC missing SAL annotations

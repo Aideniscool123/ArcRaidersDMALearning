@@ -1,5 +1,5 @@
 #include "dma_handler.h"
-#include "offsets.h"
+#include "../sdk/offsets.h"
 #include <iostream>
 
 DMAHandler::DMAHandler() : connected(false), hVMM(nullptr), pid(0), baseAddress(0) {}

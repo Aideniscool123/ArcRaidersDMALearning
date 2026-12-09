@@ -20,9 +20,9 @@ include_directories(src)
 
 add_executable(ArcRaidersRadar
     src/main.cpp
-    src/emu.cpp
-    src/radar.cpp
-    src/dma_handler.cpp
+        src/core/emu.cpp
+        src/features/radar/radar.cpp
+        src/core/dma_handler.cpp
 )
 
 # Link libraries

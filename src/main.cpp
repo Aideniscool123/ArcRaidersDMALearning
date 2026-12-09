@@ -2,9 +2,9 @@
 #include <iostream>
 #include <thread>
 #include <chrono>
-#include "dma_handler.h"
-#include "emu.h"
-#include "offsets.h"
+#include "core/dma_handler.h"
+#include "core/emu.h"
+#include "sdk/offsets.h"
 
 // Global memory instance
 DMAHandler mem;

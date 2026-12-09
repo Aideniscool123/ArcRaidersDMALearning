@@ -1,6 +1,6 @@
 #pragma once
 #include <vector>
-#include "game_data.h"
+#include "../../sdk/game_data.h"
 
 class Radar {
 public:

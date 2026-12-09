@@ -1,5 +1,5 @@
 // emu.cpp
-#include "pch.h"
+#include "../pch.h"
 #include "dma_handler.h"
 
 #include <unicorn/unicorn.h>
