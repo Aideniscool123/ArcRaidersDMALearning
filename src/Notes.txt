@@ -1,0 +1,146 @@
+Requirements:
+
+🛠️ System, Menu, & UI Architecture
+Menu Execution: Opens on program start. Full-screen capability with a single hotkey to toggle visibility.
+
+Fuser Integration: Designed to run on the second PC with a solid background color (e.g., black) so the hardware Fuser can overlay it onto the main gaming PC seamlessly.
+
+Profiles: Save, Load, Reset, Create, Delete, Rename, Duplicate, and Refresh Profiles from disk.
+
+Hotkeys: Customizable Menu Hotkey, Aimbot Hotkey, Emergency Disable, and a "Battle Mode" toggle.
+
+Misc Overlay: Crosshair Styles (Off, Cross, Dot, Circle, Cross + Dot), Crosshair Size/Gap/Thickness, FPS Counter, Screen Resolution, Current Time.
+
+Color Customization: Full RGB/Hex control over UI Background, Sidebar, Border, Headers, Content, Accent, Primary/Secondary Text, and Tab States. Separate color controls for Enemies, Friendlies, NPCs, Corpses, and Warning Colors (Critical/Medium/Low).
+
+Web Radar: Custom IP Address, Custom Port, and Player Centering (for a secondary browser-based radar).
+
+⚠️ Warning System
+Enable/Disable Warnings.
+
+Specific Alerts: Enemy Aiming at You, Nearby Enemy Alert, Enemy Line of Sight, Enemy Behind You, Multiple Enemies Nearby, Low Health Alert, Audio Direction Indicator.
+
+UI Controls: Display Duration, Fade Speed, Animated Progress Bar, Interface Scale.
+
+🎯 Aimbot & Triggerbot (MAKCU Integration)
+Core Settings: Enable/Disable, Always On, Visibility Check, Lock Indicator.
+
+Targeting: Targets (Players, Bots, Team, Knock-on), Priority Mode (FOV Priority, Distance Priority, Health Priority), Max Distance, Maximum Aim Time, Target Switch Delay.
+
+Humanization: Smoothness/Smooth Aim, Humanization, Realism, Reaction Delay, Human-Corrected Overshoot, Movement Prediction, Deadzone.
+
+Silent Aim: Integrated via MAKCU for undetectable hardware input.
+
+Bones: Selected Bone, Proximal Bone, Random Bone, Head, Neck, Chest, Pelvis.
+
+Visuals: Draw FOV Circle/Radius, FOV Border, FOV Background, FOV Size.
+
+Anybrain Safe Mode: (Crucial for bypassing behavioral AI).
+
+Triggerbot: Adjustable Reaction Time, Two Hold Keys, Hitboxes (Head, Chest, Pelvis, Arm, Leg).
+
+🗺️ Radar (On-Screen)
+Placement & Scale: Bottom-left corner (initially), Adjustable Size, Zoom, Detection Range (defaulted to 500 meters).
+
+UI Elements: Draggable Header, Header/Border/Background Toggles, Cardinal Lines (N/S/E/W), Distance Transparency, Smooth Rotation.
+
+Entity Drawing: Show Distance, Draw Enemy, Draw Ally, Draw ARC Bots, Player Marker Sizes, Item Marker Sizes.
+
+Customization: Color Outline, Color Background, Custom Radar Colors.
+
+🧍 Player ESP (In-Depth)
+Boxes: Bounding Box, Full Boxes, Corner Boxes, Fill Box (Static/Gradient).
+
+Skeleton: Skeleton ESP, Head Circle (Fill/Thickness), Head Dots.
+
+Info: Player Names, Distance, Health Bars (Static, Gradient, Health-Based), Shield Bars, Held Weapons.
+
+Indicators: Snaplines/Thickness (Color, Position), View Line, Direction Indicator, Line to Enemy.
+
+Filters: Visible Only, Visibility Check, Visibility Colors, Max Distance, Teammate/Enemy Filters, Squad Index, Downed Check, Corpse ESP.
+
+🤖 ARC / NPC ESP
+General: Enable NPC ESP, Max Distance, NPC Visibility Check, Destroyed NPC ESP / Dead Bot Bodies.
+
+Indicators: Names, Distance, Diamond Indicators, Bot Transparency.
+
+Specific Bot Targets (Toggles for each): Wasp, Drone, Rocketeer, Snitch, Leaper, Spotter Drone, The Queen, Pop RollBot, Turret, Bastion, Shredder, Matriarch, TickBot, Surveyor, Fireball Rollbot, Bombardier, Sentinel.
+
+💰 Loot, Item, & Object ESP
+General Loot: Enable, Show Count, Show Distance, Dropped Item, Deadbody ESP, Combat Mode.
+
+Filters: Max Distance, Item Name Filter, Item Whitelist, Item Blacklist, Add/Remove Filter Items.
+
+Containers & Objects: 20 Container/Vehicle Types, 5 Special/Extraction Objects, 4 Raider Loot Objects, 5 Salvage/Plant Types, 16 Furniture/Prop Types, 2 Danger Objects, Drone, Container.
+
+Special Feature: "Open All Locked Key Doors" - A hotkey/button that iterates through all locked doors on the map and triggers them to open remotely.
+
+Timeline:
+Phase 1: Foundation & Core SDK (Current Phase)
+Goal: Establish stable memory reading, expand the game structures, and prepare the framework for the features.
+
+☑ Set up CLion, CMake, and Visual Studio toolchain.
+☑ Initialize MemProcFS (DMAHandler) and Unicorn (Emu).
+□ Finalize game_data.h (Add comprehensive Structs for Players, NPCs, Items, and Containers).
+□ Finalize offsets.h (Map out and update all necessary offsets for World, Actors, Bones, and Health).
+□ Implement Local Player detection (To calculate distance relative to you, not just 0,0,0).
+Phase 2: The UI Layer & Fuser Setup
+Goal: Build the graphical menu (Dear ImGui) and ensure it works seamlessly with the hardware Fuser.
+
+□ Integrate Dear ImGui and DirectX 11 into the project.
+□ Create the transparent overlay window (ready for the Fuser to key out the black background).
+□ Implement Hotkeys (Menu Hotkey, Aimbot Hotkey, Emergency Disable, Battle Mode).
+□ Implement Settings/Profiles (Save, Load, Reset, Create, Delete, Rename, Duplicate, Refresh Profiles from Disk).
+□ Build the Colors Menu (Custom RGB/Hex for Interface Background, Sidebar, Border, Headers, Accent, Text, Tab States, and Entity/Warning colors).
+□ Build the Misc Menu (Crosshair Styles: Off/Cross/Dot/Circle/Cross+Dot, Crosshair Size/Gap/Thickness, FPS Counter, Screen Resolution, Current Time).
+□ Build the Web Radar settings tab (Custom IP Address, Custom Port, Player Centering).
+Phase 3: Basic ESP & Radar
+Goal: Get visual information rendering on the screen using the data from Phase 1.
+
+□ Radar (On-Screen):
+□ Position in the bottom-left corner (adjustable).
+□ Scale, Zoom, and 500-meter Detection Range.
+□ Toggles: Draggable Header, Header/Border/Background Toggles, Cardinal Lines (N/S/E/W), Smooth Rotation.
+□ Entity Drawing: Show Distance, Draw Enemy, Draw Ally, Draw ARC Bots.
+□ Customization: Marker sizes, Color outline, Color background.
+□ Player ESP:
+□ Boxes: Bounding Box, Full Boxes, Corner Boxes, Fill Box (Static/Gradient).
+□ Skeleton: Skeleton ESP, Head Circle (Fill/Thickness), Head Dots.
+□ Info: Player Names, Distance, Health Bars (Static, Gradient, Health-Based), Shield Bars, Held Weapons.
+□ Indicators: Snaplines/Thickness (Color, Position), View Line, Direction Indicator, Line to Enemy.
+□ Filters: Visible Only, Visibility Check, Visibility Colors, Max Distance, Teammate/Enemy Filters, Squad Index, Downed Check, Corpse ESP.
+Phase 4: Advanced ESP (World, NPCs, Loot)
+Goal: Expand the ESP to cover everything else in the game world.
+
+□ ARC / NPC ESP:
+□ General: Enable, Max Distance, NPC Visibility Check, Destroyed NPC ESP / Dead Bot Bodies.
+□ Indicators: Names, Distance, Diamond Indicators, Bot Transparency.
+□ Individual Bot Toggles: Wasp, Drone, Rocketeer, Snitch, Leaper, Spotter Drone, The Queen, Pop RollBot, Turret, Bastion, Shredder, Matriarch, TickBot, Surveyor, Fireball Rollbot, Bombardier, Sentinel.
+□ Loot & Item ESP:
+□ General: Enable, Show Count, Show Distance, Dropped Item, Deadbody ESP, Combat Mode.
+□ Filters: Max Distance, Item Name Filter, Item Whitelist, Item Blacklist, Add/Remove Filter Items.
+□ Container/Object ESP: 20 Container/Vehicle Types, 5 Special/Extraction Objects, 4 Raider Loot Objects, 5 Salvage/Plant Types, 16 Furniture/Prop Types, 2 Danger Objects.
+□ Special Feature:
+□ "Open All Locked Key Doors" - Implement the memory write/hook required to trigger a hotkey that unlocks all key doors on the map.
+Phase 5: Input Hardware & Aimbot
+Goal: Integrate the MAKCU hardware and build the combat features.
+
+□ Integrate MAKCU SDK/API into the project.
+□ Aimbot:
+□ Core: Enable/Disable, Always On, Visibility Check, Lock Indicator.
+□ Targeting: Targets (Players, Bots, Team, Knock-on), Priority Mode (FOV, Distance, Health), Max Distance, Max Aim Time, Target Switch Delay.
+□ Humanization: Smoothness/Smooth Aim, Humanization, Realism, Reaction Delay, Human-Corrected Overshoot, Movement Prediction, Deadzone.
+□ Bones: Selected Bone, Proximal Bone, Random Bone, Head, Neck, Chest, Pelvis.
+□ Visuals: Draw FOV Circle/Radius, FOV Border, FOV Background, FOV Size.
+□ Silent Aim implementation via MAKCU.
+□ Triggerbot:
+□ Adjustable Reaction Time, Two Hold Keys, Hitboxes (Head, Chest, Pelvis, Arm, Leg).
+Phase 6: Safety Systems, Warnings & Polish
+Goal: Add the final anti-detection layers and on-screen alerts.
+
+□ Warning System:
+□ Specific Alerts: Enemy Aiming at You, Nearby Enemy Alert, Enemy Line of Sight, Enemy Behind You, Multiple Enemies Nearby, Low Health Alert, Audio Direction Indicator.
+□ UI Controls: Display Duration, Fade Speed, Animated Progress Bar, Interface Scale.
+□ Anybrain Safe Mode: Implement logic to throttle/slow down aimbot and ESP updates to mimic human reaction times and avoid behavioral AI detection.
+□ Final testing with hardware (DMA, MAKCU, Fuser) to ensure everything overlays correctly and functions without crashing.
+

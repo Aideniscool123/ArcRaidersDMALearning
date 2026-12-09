@@ -4,6 +4,6 @@
 
 class Radar {
 public:
-    Radar();
+    // Now takes the list of players found by the DMA handler
     void Render(const std::vector<PlayerData>& players);
 };
