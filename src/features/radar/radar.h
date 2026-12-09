@@ -4,6 +4,9 @@
 
 class Radar {
 public:
-    // Now takes the list of players found by the DMA handler
-    void Render(const std::vector<PlayerData>& players);
+    // players:  every entity found this tick.
+    // localPos: the local player's world position, in Unreal units.
+    // hasLocal: false until local-player detection succeeds, in which case
+    //           distances fall back to the world origin and are labelled as such.
+    void Render(const std::vector<PlayerData>& players, const Vector3& localPos, bool hasLocal);
 };

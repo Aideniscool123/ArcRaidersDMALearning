@@ -1,11 +1,21 @@
 #include "pch.h"
+
+#include <atomic>
+#include <chrono>
 #include <iostream>
 #include <thread>
-#include <chrono>
+
+// Keep std::min/std::max usable even when this file is compiled outside the
+// CMake project.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include "core/dma_handler.h"
 #include "core/emu.h"
-#include "sdk/offsets.h"
 #include "features/radar/radar.h"
+#include "sdk/offsets.h"
 
 DMAHandler mem;
 
@@ -15,10 +25,30 @@ namespace globals {
 
 static const char* kProcessName = "PioneerGame.exe";
 
+// Set when the user hits Ctrl+C so the main loop can shut down cleanly.
+static std::atomic<bool> g_running{ true };
+
+static BOOL WINAPI OnConsoleCtrl(DWORD ctrlType) {
+    (void)ctrlType;
+    g_running = false;
+    return TRUE;
+}
+
+// Sleeps in small slices so Ctrl+C is handled promptly instead of after a
+// full tick.
+static void InterruptibleSleep(std::chrono::milliseconds total) {
+    constexpr auto kSlice = std::chrono::milliseconds(50);
+    for (auto slept = std::chrono::milliseconds(0); slept < total && g_running; slept += kSlice) {
+        std::this_thread::sleep_for(kSlice);
+    }
+}
+
 int main() {
     std::cout << "Arc Raiders Poor Man's Radar (DMA)" << std::endl;
     std::cout << "Credits: yurigagarin, Omdihar, bastok" << std::endl;
     std::cout << "========================================" << std::endl;
+
+    SetConsoleCtrlHandler(OnConsoleCtrl, TRUE);
 
     if (!mem.Initialize()) {
         std::cerr << "Failed to initialize DMA." << std::endl;
@@ -38,24 +68,31 @@ int main() {
 
     Radar radar;
 
-    while (true) {
-        // Decrypt GWorld
-        uint64_t gWorld = GetDecryptedGWorld();
+    while (g_running) {
+        // Decrypt GWorld; the pointer is obfuscated, so the game's own stub is
+        // emulated for every tick in case the world was recreated.
+        const uint64_t gWorld = GetDecryptedGWorld();
         if (!gWorld) {
-            std::this_thread::sleep_for(std::chrono::seconds(1));
+            InterruptibleSleep(std::chrono::seconds(1));
             continue;
         }
 
-        // 1. Fetch real players from memory
-        std::vector<PlayerData> players = mem.GetPlayers(gWorld);
+        // Resolve the local pawn first so distances are relative to the player
+        // instead of the world origin, and so the actor walk can flag it.
+        PlayerData localPlayer{};
+        const bool hasLocalPlayer = mem.GetLocalPlayer(gWorld, localPlayer);
 
-        // 2. Draw/Print the radar
-        radar.Render(players);
+        std::vector<PlayerData> players =
+            mem.GetPlayers(gWorld, hasLocalPlayer ? localPlayer.address : 0);
 
-        // Sleep to prevent crashing the DMA device from too many requests
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        radar.Render(players, localPlayer.position, hasLocalPlayer);
+
+        // Sleep to prevent flooding the DMA device with requests.
+        InterruptibleSleep(std::chrono::milliseconds(500));
     }
 
+    std::cout << "Shutting down..." << std::endl;
     emu::Reset();
+    mem.Shutdown();
     return 0;
 }

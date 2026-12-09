@@ -1,20 +1,12 @@
 // emu.cpp
 #include "../pch.h"
+#include "emu.h"
 #include "dma_handler.h"
-
-#include <unicorn/unicorn.h>
-#include <unicorn/platform.h>
+#include "../sdk/offsets.h"
 
 // ---------------------------------------------------------
 // Externs from other translation units
 // ---------------------------------------------------------
-
-struct TArray
-{
-    uintptr_t data;
-    int32_t count;
-    int32_t max;
-};
 
 extern DMAHandler mem;
 
@@ -40,14 +32,14 @@ static bool VerifyUWorldCandidate(const char* name, uint64_t uworld)
         return false;
 
     uint64_t persistentLevel = 0;
-    if (!mem.Read(uworld + 0xE8, &persistentLevel, sizeof(persistentLevel)))
+    if (!mem.Read(uworld + Offsets::UWorld::PersistentLevel, &persistentLevel, sizeof(persistentLevel)))
         return false;
 
     if (!IsCanonicalUserPtr(persistentLevel))
         return false;
 
     uint64_t owningWorld = 0;
-    if (!mem.Read(persistentLevel + 0xE8, &owningWorld, sizeof(owningWorld)))
+    if (!mem.Read(persistentLevel + Offsets::ULevel::OwningWorld, &owningWorld, sizeof(owningWorld)))
         return false;
 
     if (owningWorld != uworld)
@@ -61,13 +53,8 @@ static bool VerifyUWorldCandidate(const char* name, uint64_t uworld)
 // ---------------------------------------------------------
 namespace emu
 {
+    // STACK_BASE / STACK_SIZE are defined inline in emu.h.
     uc_engine* uc = nullptr;
-
-    // Virtual stack region inside Unicorn (does not touch the real process)
-    const uint64_t STACK_BASE = 0x0000000080000000ull;
-    const uint64_t STACK_SIZE = 0x00200000ull; // 2 MB
-
-    bool Init();
 
     void Reset()
     {
@@ -245,8 +232,8 @@ bool emu::Init()
         return false;
     }
 
-    // module size from DMA
-    size_t moduleSize = mem.GetBaseSize(kProcessName);
+    // Module size from DMA (also proves the process is mapped and readable)
+    const size_t moduleSize = static_cast<size_t>(mem.GetBaseSize(kProcessName));
     if (!moduleSize)
     {
         std::cout << "[emu::Init] GetBaseSize failed for " << kProcessName << "\n";
@@ -256,88 +243,68 @@ bool emu::Init()
     }
 
     const uint64_t base = globals::target_base;
-    const uint64_t end = base + moduleSize;
 
-    // map whole module region as RWX
-    err = uc_mem_map(uc, base, moduleSize, UC_PROT_READ | UC_PROT_WRITE | UC_PROT_EXEC);
-    if (err != UC_ERR_OK)
+    // Only the pages that contain the decrypt stubs are mapped up-front. Every
+    // other page is pulled from the DMA device on demand by hook_mem_invalid,
+    // so startup costs a handful of reads instead of walking the entire image
+    // (hundreds of MB, tens of thousands of synchronous FPGA reads).
+    struct RequiredPage
     {
-        std::cout << "[emu::Init] uc_mem_map module failed: " << uc_strerror(err) << "\n";
-        uc_close(uc);
-        uc = nullptr;
-        return false;
-    }
-
-    auto page_align = [](uint64_t addr) -> uint64_t
-    {
-        return addr & ~0xFFFull;
+        uint64_t    rva;
+        const char* name;
     };
 
-    // Required pages: decrypt stubs for GWorld, GameInstance, CameraManager, Bone
-    const uint64_t page_gworld = page_align(base + 0x4F80DFC); // GWorld stub
-    const uint64_t page_gi = page_align(base + 0x2A5891F); // GameInstance stub
-    const uint64_t page_cam = page_align(base + 0x2A66AE9); // CameraManager stub
-    const uint64_t page_bone = page_align(base + 0x3076D50); // BoneDecrypt stub
+    const RequiredPage requiredPages[] = {
+        { Offsets::Decrypt::GWorld_Start,        "GWorld" },
+        { Offsets::Decrypt::GameInstance_Start,  "GameInstance" },
+        { Offsets::Decrypt::CameraManager_Start, "CameraManager" },
+        { Offsets::Decrypt::BoneBase_Start,      "BoneBase" },
+    };
 
     std::vector<uint8_t> buffer(0x1000);
-    bool warnedOptional = false;
 
-    for (uint64_t addr = base; addr < end; addr += 0x1000)
+    for (const auto& page : requiredPages)
     {
-        size_t toRead = 0x1000;
-        if (addr + toRead > end)
-            toRead = static_cast<size_t>(end - addr);
+        const uint64_t pageBase = PageAlign(base + page.rva);
 
-        bool requiredPage =
-            (addr == page_gworld ||
-             addr == page_gi ||
-             addr == page_cam ||
-             addr == page_bone);
-
-        if (!mem.Read(addr, buffer.data(), toRead))
+        if (!mem.Read(pageBase, buffer.data(), buffer.size()))
         {
-            if (requiredPage)
-            {
-                std::cout << "[emu::Init] FATAL: mem.Read failed for required decrypt page at 0x"
-                    << std::hex << addr << std::dec << "\n";
-                uc_close(uc);
-                uc = nullptr;
-                return false;
-            }
-            else
-            {
-                if (!warnedOptional)
-                {
-                    warnedOptional = true;
-                }
-                continue;
-            }
+            std::cout << "[emu::Init] FATAL: mem.Read failed for " << page.name
+                << " page at 0x" << std::hex << pageBase << std::dec << "\n";
+            uc_close(uc);
+            uc = nullptr;
+            return false;
         }
 
-        err = uc_mem_write(uc, addr, buffer.data(), toRead);
+        err = uc_mem_map(uc, pageBase, 0x1000, UC_PROT_READ | UC_PROT_WRITE | UC_PROT_EXEC);
+        if (err == UC_ERR_MAP)
+        {
+            // Already mapped by an earlier stub sharing the same 4 KB page.
+            continue;
+        }
         if (err != UC_ERR_OK)
         {
-            if (requiredPage)
-            {
-                std::cout << "[emu::Init] FATAL: uc_mem_write failed for required decrypt page at 0x"
-                    << std::hex << addr << " err=" << uc_strerror(err) << std::dec << "\n";
-                uc_close(uc);
-                uc = nullptr;
-                return false;
-            }
-            else
-            {
-                if (!warnedOptional)
-                {
-                    std::cout << "[emu::Init] uc_mem_write failed for some non-critical pages (suppressing spam)\n";
-                    warnedOptional = true;
-                }
-                continue;
-            }
+            std::cout << "[emu::Init] FATAL: uc_mem_map failed for " << page.name
+                << " page at 0x" << std::hex << pageBase << " err=" << uc_strerror(err)
+                << std::dec << "\n";
+            uc_close(uc);
+            uc = nullptr;
+            return false;
+        }
+
+        err = uc_mem_write(uc, pageBase, buffer.data(), buffer.size());
+        if (err != UC_ERR_OK)
+        {
+            std::cout << "[emu::Init] FATAL: uc_mem_write failed for " << page.name
+                << " page at 0x" << std::hex << pageBase << " err=" << uc_strerror(err)
+                << std::dec << "\n";
+            uc_close(uc);
+            uc = nullptr;
+            return false;
         }
     }
 
-    std::cout << "[emu::Init] Unicorn initialized, module mapped.\n";
+    std::cout << "[emu::Init] Unicorn initialized (lazy module paging).\n";
     return true;
 }
 
@@ -350,26 +317,51 @@ bool emu::Init()
 // CameraManager:RVA 0x2A66AE9 .. 0x2A66BF9, RAX = PlayerController, result in RAX
 // BoneBase: RVA 0x3076D50 .. 0x3076E64, RCX = Mesh, result in RAX
 //
+
+// Clears the general purpose registers before each emulation so that a value
+// left over from a previous run can never be mistaken for a valid result.
+static void ZeroRegisters()
+{
+    const uint64_t zero = 0;
+    static const int regs[] = {
+        UC_X86_REG_RAX, UC_X86_REG_RBX, UC_X86_REG_RCX, UC_X86_REG_RDX,
+        UC_X86_REG_RSI, UC_X86_REG_RDI, UC_X86_REG_R8,  UC_X86_REG_R9,
+        UC_X86_REG_R10, UC_X86_REG_R11, UC_X86_REG_R12, UC_X86_REG_R13,
+        UC_X86_REG_R14, UC_X86_REG_R15,
+    };
+
+    for (int reg : regs)
+    {
+        uc_reg_write(emu::uc, reg, &zero);
+    }
+}
+
+// Pushes the virtual stack pointer back to the top of the emulated stack.
+static bool PrepareStack()
+{
+    const uint64_t rsp_val = emu::STACK_BASE + emu::STACK_SIZE - 0x1000;
+    return uc_reg_write(emu::uc, UC_X86_REG_RSP, &rsp_val) == UC_ERR_OK;
+}
+
 uint64_t GetDecryptedGWorld()
 {
     if (!emu::Init())
         return 0;
 
-    const uint64_t decrypt_start = globals::target_base + 0x4F80DFC;
-    const uint64_t decrypt_end = globals::target_base + 0x4F80EF4;
+    const uint64_t decrypt_start = globals::target_base + Offsets::Decrypt::GWorld_Start;
+    const uint64_t decrypt_end   = globals::target_base + Offsets::Decrypt::GWorld_End;
 
-    uint64_t rsp_val = emu::STACK_BASE + emu::STACK_SIZE - 0x1000;
-    uc_err err = uc_reg_write(emu::uc, UC_X86_REG_RSP, &rsp_val);
-    if (err != UC_ERR_OK)
+    ZeroRegisters();
+
+    if (!PrepareStack())
     {
-        std::cout << "[GetDecryptedGWorld] uc_reg_write RSP failed: "
-            << uc_strerror(err) << "\n";
+        std::cout << "[GetDecryptedGWorld] failed to set up the emulated stack\n";
         return 0;
     }
 
     set_teb();
 
-    err = uc_emu_start(
+    uc_err err = uc_emu_start(
         emu::uc,
         decrypt_start,
         decrypt_end,
@@ -426,11 +418,16 @@ uint64_t GetDecryptedGameInstance(uint64_t GWorld)
 
     MapHeapRegionForPointer(GWorld, 0x8000);
 
-    const uint64_t decrypt_start = globals::target_base + 0x2A5891F;
-    const uint64_t decrypt_end = globals::target_base + 0x2A58953;
+    const uint64_t decrypt_start = globals::target_base + Offsets::Decrypt::GameInstance_Start;
+    const uint64_t decrypt_end   = globals::target_base + Offsets::Decrypt::GameInstance_End;
 
-    uint64_t rsp_val = emu::STACK_BASE + emu::STACK_SIZE - 0x1000;
-    uc_reg_write(emu::uc, UC_X86_REG_RSP, &rsp_val);
+    ZeroRegisters();
+
+    if (!PrepareStack())
+    {
+        std::cout << "[GetDecryptedGameInstance] failed to set up the emulated stack\n";
+        return 0;
+    }
 
     uc_reg_write(emu::uc, UC_X86_REG_RCX, &GWorld);
 
@@ -471,9 +468,15 @@ uint64_t GetDecryptedGameInstance(uint64_t GWorld)
         return 0;
     }
 
-    TArray lp{};
-    if (!mem.Read(gi + 0x140, &lp, sizeof(lp)))
+    TArray<uint64_t> localPlayers{};
+    if (!mem.Read(gi + Offsets::UGameInstance::LocalPlayers, &localPlayers, sizeof(localPlayers)))
     {
+        return 0;
+    }
+
+    if (!IsCanonicalUserPtr(reinterpret_cast<uint64_t>(localPlayers.data)) || localPlayers.count <= 0)
+    {
+        std::cout << "[GetDecryptedGameInstance] GameInstance has no LocalPlayers\n";
         return 0;
     }
 
@@ -490,11 +493,16 @@ uint64_t GetDecryptedCameraManager(uint64_t PlayerController)
 
     MapHeapRegionForPointer(PlayerController, 0x4000);
 
-    const uint64_t decrypt_start = globals::target_base + 0x2A66AE9;
-    const uint64_t decrypt_end = globals::target_base + 0x2A66BF9;
+    const uint64_t decrypt_start = globals::target_base + Offsets::Decrypt::CameraManager_Start;
+    const uint64_t decrypt_end   = globals::target_base + Offsets::Decrypt::CameraManager_End;
 
-    uint64_t rsp_val = emu::STACK_BASE + emu::STACK_SIZE - 0x1000;
-    uc_reg_write(emu::uc, UC_X86_REG_RSP, &rsp_val);
+    ZeroRegisters();
+
+    if (!PrepareStack())
+    {
+        std::cout << "[GetDecryptedCameraManager] failed to set up the emulated stack\n";
+        return 0;
+    }
 
     uc_reg_write(emu::uc, UC_X86_REG_RAX, &PlayerController);
 
@@ -540,19 +548,18 @@ uint64_t GetDecryptedBoneBase(uint64_t mesh)
 
     MapHeapRegionForPointer(mesh, 0x4000);
 
-    const uint64_t decrypt_start = globals::target_base + 0x3076D50;
-    const uint64_t decrypt_end = globals::target_base + 0x3076E64;
+    const uint64_t decrypt_start = globals::target_base + Offsets::Decrypt::BoneBase_Start;
+    const uint64_t decrypt_end   = globals::target_base + Offsets::Decrypt::BoneBase_End;
 
-    uint64_t rsp_val = emu::STACK_BASE + emu::STACK_SIZE - 0x1000;
-    uc_err err = uc_reg_write(emu::uc, UC_X86_REG_RSP, &rsp_val);
-    if (err != UC_ERR_OK)
+    ZeroRegisters();
+
+    if (!PrepareStack())
     {
-        std::cout << "[GetDecryptedBoneBase] uc_reg_write RSP failed: "
-            << uc_strerror(err) << "\n";
+        std::cout << "[GetDecryptedBoneBase] failed to set up the emulated stack\n";
         return 0;
     }
 
-    err = uc_reg_write(emu::uc, UC_X86_REG_RCX, &mesh);
+    uc_err err = uc_reg_write(emu::uc, UC_X86_REG_RCX, &mesh);
     if (err != UC_ERR_OK)
     {
         std::cout << "[GetDecryptedBoneBase] uc_reg_write RCX failed: "

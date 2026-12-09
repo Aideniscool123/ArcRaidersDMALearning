@@ -1,38 +1,57 @@
 @echo off
+setlocal enabledelayedexpansion
+
 echo Checking dependencies...
 
 if not exist "libs\MemProcFS\vmmdll.h" (
-    echo [ERROR] MemProcFS not found in libs\MemProcFS. Please run setup_dependencies.py or download manually.
-    pause
+    echo [ERROR] MemProcFS not found in libs\MemProcFS.
+    echo         Run setup_dependencies.py or download it manually.
     exit /b 1
 )
 
 if not exist "libs\unicorn\include\unicorn\unicorn.h" (
-    echo [ERROR] Unicorn headers not found in libs\unicorn\include. Please download Unicorn 2.1.1 or 2.0.1 and extract to libs\unicorn.
-    echo Ensure the structure is libs\unicorn\include\unicorn\unicorn.h and libs\unicorn\unicorn.dll
-    pause
+    echo [ERROR] Unicorn headers not found in libs\unicorn\include.
+    echo         Download Unicorn and extract it to libs\unicorn.
     exit /b 1
 )
 
-echo Compiling...
-g++ -std=c++17 -I src -I libs/MemProcFS -I libs/unicorn/include ^
-    src/main.cpp src/emu.cpp src/radar.cpp src/dma_handler.cpp ^
-    -L libs/MemProcFS -L libs/unicorn ^
-    -l:vmm.dll -l:unicorn.dll ^
-    -o ArcRaidersRadar.exe
+rem --- Locate the MSVC toolchain (MinGW is not supported: vmm.lib and
+rem --- unicorn.lib are MSVC binaries).
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+set "VSPATH="
+if exist "%VSWHERE%" (
+    for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
+)
+if defined VSPATH if exist "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul
 
-if %errorlevel% neq 0 (
-    echo [ERROR] Compilation failed.
-    pause
+where cl >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] MSVC compiler not found.
+    echo         Run this from a "x64 Native Tools Command Prompt for VS" window.
     exit /b 1
 )
 
-echo [SUCCESS] Compilation successful.
-echo Copying DLLs...
-copy libs\MemProcFS\vmm.dll .
-copy libs\MemProcFS\leechcore.dll .
-copy libs\MemProcFS\ftd3xx.dll .
-copy libs\unicorn\unicorn.dll .
+rem --- Locate CMake / Ninja, falling back to the CLion bundles.
+set "CMAKE=cmake"
+where cmake >nul 2>&1 || set "CMAKE=%LOCALAPPDATA%\Programs\CLion\bin\cmake\win\x64\bin\cmake.exe"
 
-echo Done.
-pause
+set "NINJA=%LOCALAPPDATA%\Programs\CLion\bin\ninja\win\x64"
+if exist "%NINJA%\ninja.exe" set "PATH=%NINJA%;%PATH%"
+
+echo Configuring...
+"%CMAKE%" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+if errorlevel 1 (
+    echo [ERROR] CMake configuration failed.
+    exit /b 1
+)
+
+echo Building...
+"%CMAKE%" --build build
+if errorlevel 1 (
+    echo [ERROR] Build failed.
+    exit /b 1
+)
+
+echo.
+echo [SUCCESS] Built build\ArcRaidersRadar.exe
+endlocal
