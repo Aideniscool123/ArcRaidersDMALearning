@@ -22,17 +22,36 @@ set(MEMPROCFS_DIR "${LIBS_DIR}/MemProcFS")
 # Unicorn
 set(UNICORN_DIR "${LIBS_DIR}/unicorn")
 
+# Dear ImGui
+set(IMGUI_DIR "${LIBS_DIR}/imgui")
+
 add_executable(ArcRaidersRadar
     src/main.cpp
     src/core/dma_handler.cpp
     src/core/emu.cpp
+    src/core/makcu.cpp
+    src/core/settings.cpp
+    src/features/aimbot/aimbot.cpp
+    src/features/esp/esp.cpp
     src/features/radar/radar.cpp
+    src/features/ui/menu.cpp
+    src/features/ui/overlay.cpp
+    src/features/warnings/warnings.cpp
+
+    ${IMGUI_DIR}/imgui.cpp
+    ${IMGUI_DIR}/imgui_draw.cpp
+    ${IMGUI_DIR}/imgui_tables.cpp
+    ${IMGUI_DIR}/imgui_widgets.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_win32.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_dx11.cpp
 )
 
 target_include_directories(ArcRaidersRadar PRIVATE
     src
     ${MEMPROCFS_DIR}
     ${UNICORN_DIR}/include
+    ${IMGUI_DIR}
+    ${IMGUI_DIR}/backends
 )
 
 target_link_directories(ArcRaidersRadar PRIVATE
@@ -41,7 +60,15 @@ target_link_directories(ArcRaidersRadar PRIVATE
 )
 
 # vmm.lib ships with MemProcFS, unicorn.lib with Unicorn.
-target_link_libraries(ArcRaidersRadar PRIVATE vmm unicorn)
+# d3d11/dxgi/d3dcompiler back the ImGui DirectX 11 renderer.
+target_link_libraries(ArcRaidersRadar PRIVATE
+    vmm
+    unicorn
+    d3d11
+    dxgi
+    d3dcompiler
+    windowscodecs
+)
 
 # Copy runtime DLLs next to the executable.
 set(RUNTIME_DLLS

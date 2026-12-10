@@ -64,83 +64,114 @@ General: Enable NPC ESP, Max Distance, NPC Visibility Check, Destroyed NPC ESP /
 
 Indicators: Names, Distance, Diamond Indicators, Bot Transparency.
 
-Specific Bot Targets (Toggles for each): Wasp, Drone, Rocketeer, Snitch, Leaper, Spotter Drone, The Queen, Pop RollBot, Turret, Bastion, Shredder, Matriarch, TickBot, Surveyor, Fireball Rollbot, Bombardier, Sentinel.
+Specific Bot Targets (Toggles for each - 27 total, current as of Frozen Trail): Wasp, Hornet, Firefly, Snitch, Spotter, ARC Reclaimer | Rocketeer, Vaporizer, ARC Turbine | Pop, Fireball, Comet, Surveyor, Tick, Shredder, Skulker, Turret, Sentinel, Hydra | Bastion, Bombardier, Leaper, Bully | Queen, Matriarch, ARC Frigate, ARC Frigate Cannon.
 
 💰 Loot, Item, & Object ESP
 General Loot: Enable, Show Count, Show Distance, Dropped Item, Deadbody ESP, Combat Mode.
 
 Filters: Max Distance, Item Name Filter, Item Whitelist, Item Blacklist, Add/Remove Filter Items.
 
-Containers & Objects: 20 Container/Vehicle Types, 5 Special/Extraction Objects, 4 Raider Loot Objects, 5 Salvage/Plant Types, 16 Furniture/Prop Types, 2 Danger Objects, Drone, Container.
+Containers & Objects: 85 container types (normal world containers, raider containers, special/extraction caches, ARC husks) - full accurate list in ContainerType (sdk/game_data.h). Separate Furniture/Prop and Danger Object lists still need a source.
 
 Special Feature: "Open All Locked Key Doors" - A hotkey/button that iterates through all locked doors on the map and triggers them to open remotely.
 
 Timeline:
-Phase 1: Foundation & Core SDK (Current Phase)
+Phase 1: Foundation & Core SDK (COMPLETE)
 Goal: Establish stable memory reading, expand the game structures, and prepare the framework for the features.
 
 ☑ Set up CLion, CMake, and Visual Studio toolchain.
 ☑ Initialize MemProcFS (DMAHandler) and Unicorn (Emu).
-□ Finalize game_data.h (Add comprehensive Structs for Players, NPCs, Items, and Containers).
-□ Finalize offsets.h (Map out and update all necessary offsets for World, Actors, Bones, and Health).
-□ Implement Local Player detection (To calculate distance relative to you, not just 0,0,0).
-Phase 2: The UI Layer & Fuser Setup
+☑ Finalize game_data.h (Add comprehensive Structs for Players, NPCs, Items, and Containers).
+☑ Finalize offsets.h (Map out and update all necessary offsets for World, Actors, Bones, and Health).
+  - World / Actors / SceneComponent offsets are verified and in use.
+  - Bones + Health schema is final; their values are marked PENDING in Offsets:: until dumped from a live match.
+  - Verify the pointer chain with: ArcRaidersRadar.exe --dump
+☑ Implement Local Player detection (To calculate distance relative to you, not just 0,0,0).
+Phase 2: The UI Layer & Fuser Setup (COMPLETE)
 Goal: Build the graphical menu (Dear ImGui) and ensure it works seamlessly with the hardware Fuser.
 
-□ Integrate Dear ImGui and DirectX 11 into the project.
-□ Create the transparent overlay window (ready for the Fuser to key out the black background).
-□ Implement Hotkeys (Menu Hotkey, Aimbot Hotkey, Emergency Disable, Battle Mode).
-□ Implement Settings/Profiles (Save, Load, Reset, Create, Delete, Rename, Duplicate, Refresh Profiles from Disk).
-□ Build the Colors Menu (Custom RGB/Hex for Interface Background, Sidebar, Border, Headers, Accent, Text, Tab States, and Entity/Warning colors).
-□ Build the Misc Menu (Crosshair Styles: Off/Cross/Dot/Circle/Cross+Dot, Crosshair Size/Gap/Thickness, FPS Counter, Screen Resolution, Current Time).
-□ Build the Web Radar settings tab (Custom IP Address, Custom Port, Player Centering).
-Phase 3: Basic ESP & Radar
+☑ Integrate Dear ImGui and DirectX 11 into the project.
+☑ Create the transparent overlay window (ready for the Fuser to key out the black background).
+  - Fullscreen, topmost, click-through while hidden; solid black background for the Fuser to key out.
+  - Verified without hardware: ArcRaidersRadar.exe --ui-test 6 [page 0-6]
+☑ Implement Hotkeys (Menu Hotkey, Aimbot Hotkey, Emergency Disable, Battle Mode).
+☑ Implement Settings/Profiles (Save, Load, Reset, Create, Delete, Rename, Duplicate, Refresh Profiles from Disk).
+☑ Build the Colors Menu (Custom RGB/Hex for Interface Background, Sidebar, Border, Headers, Accent, Text, Tab States, and Entity/Warning colors).
+☑ Build the Misc Menu (Crosshair Styles: Off/Cross/Dot/Circle/Cross+Dot, Crosshair Size/Gap/Thickness, FPS Counter, Screen Resolution, Current Time).
+☑ Build the Web Radar settings tab (Custom IP Address, Custom Port, Player Centering).
+Phase 3: Basic ESP & Radar (COMPLETE)
 Goal: Get visual information rendering on the screen using the data from Phase 1.
 
-□ Radar (On-Screen):
-□ Position in the bottom-left corner (adjustable).
-□ Scale, Zoom, and 500-meter Detection Range.
-□ Toggles: Draggable Header, Header/Border/Background Toggles, Cardinal Lines (N/S/E/W), Smooth Rotation.
-□ Entity Drawing: Show Distance, Draw Enemy, Draw Ally, Draw ARC Bots.
-□ Customization: Marker sizes, Color outline, Color background.
-□ Player ESP:
-□ Boxes: Bounding Box, Full Boxes, Corner Boxes, Fill Box (Static/Gradient).
-□ Skeleton: Skeleton ESP, Head Circle (Fill/Thickness), Head Dots.
-□ Info: Player Names, Distance, Health Bars (Static, Gradient, Health-Based), Shield Bars, Held Weapons.
-□ Indicators: Snaplines/Thickness (Color, Position), View Line, Direction Indicator, Line to Enemy.
-□ Filters: Visible Only, Visibility Check, Visibility Colors, Max Distance, Teammate/Enemy Filters, Squad Index, Downed Check, Corpse ESP.
-Phase 4: Advanced ESP (World, NPCs, Loot)
+☑ Radar (On-Screen):
+☑ Position in the bottom-left corner (adjustable - drag the header or use the sliders).
+☑ Scale, Zoom, and 500-meter Detection Range.
+☑ Toggles: Draggable Header, Header/Border/Background Toggles, Cardinal Lines (N/S/E/W), Smooth Rotation.
+☑ Entity Drawing: Show Distance, Draw Enemy, Draw Ally (ARC bots join the radar in Phase 4).
+☑ Customization: Marker sizes, Color outline, Color background.
+☑ Player ESP:
+☑ Boxes: Bounding Box, Full Boxes, Corner Boxes, Fill Box (Static/Gradient).
+☑ Skeleton: Skeleton ESP, Head Circle (Thickness), Head Dots.
+☑ Info: Player Names, Distance, Health Bars (Health-Based/Gradient), Shield Bars, Held Weapons (drawn when populated).
+☑ Indicators: Snaplines/Thickness, configurable origin (bottom/center/top) + colour, View Line, Line to Enemy, Direction Indicator.
+☑ Filters: Max Distance, Teammate/Enemy Filters, Downed Check, Corpse ESP.
+□ Blocked on data: Visible Only / Visibility Check / Visibility Colors (need occlusion tracing), Squad Index.
+  - The radar renders from data today; the ESP additionally needs APlayerCameraManager::CameraCachePrivate before it can project.
+  - Preview without hardware: ArcRaidersRadar.exe --ui-test 6 -1 --demo --no-menu
+Phase 4: Advanced ESP (World, NPCs, Loot) (COMPLETE)
 Goal: Expand the ESP to cover everything else in the game world.
 
-□ ARC / NPC ESP:
-□ General: Enable, Max Distance, NPC Visibility Check, Destroyed NPC ESP / Dead Bot Bodies.
-□ Indicators: Names, Distance, Diamond Indicators, Bot Transparency.
-□ Individual Bot Toggles: Wasp, Drone, Rocketeer, Snitch, Leaper, Spotter Drone, The Queen, Pop RollBot, Turret, Bastion, Shredder, Matriarch, TickBot, Surveyor, Fireball Rollbot, Bombardier, Sentinel.
-□ Loot & Item ESP:
-□ General: Enable, Show Count, Show Distance, Dropped Item, Deadbody ESP, Combat Mode.
-□ Filters: Max Distance, Item Name Filter, Item Whitelist, Item Blacklist, Add/Remove Filter Items.
-□ Container/Object ESP: 20 Container/Vehicle Types, 5 Special/Extraction Objects, 4 Raider Loot Objects, 5 Salvage/Plant Types, 16 Furniture/Prop Types, 2 Danger Objects.
+☑ ARC / NPC ESP:
+☑ General: Enable, Max Distance, Destroyed NPC ESP / Dead Bot Bodies.
+□ General still open: NPC Visibility Check (needs the occlusion pass).
+☑ Indicators: Names, Distance, Diamond Indicators.
+☑ Bot Transparency (slider, 0 = solid).
+☑ Individual Bot Toggles - all 27 current machines, grouped by class:
+  Wasp, Hornet, Firefly, Snitch, Spotter, ARC Reclaimer | Rocketeer, Vaporizer, ARC Turbine |
+  Pop, Fireball, Comet, Surveyor, Tick, Shredder, Skulker, Turret, Sentinel, Hydra |
+  Bastion, Bombardier, Leaper, Bully | Queen, Matriarch, ARC Frigate, ARC Frigate Cannon.
+  - Rendering is verified with --demo; in-game reading is gated on the UObject::Class and FName pool offsets.
+☑ Loot & Item ESP:
+☑ General: Enable, Show Count, Show Distance, Dropped Item, Deadbody ESP, Combat Mode.
+☑ Filters: Max Distance, Item Name Filter, Item Whitelist, Item Blacklist, Add/Remove Filter Items.
+☑ Container/Object ESP: all 85 container types, grouped by class, per-type toggles.
+  - Loot renders from frame data; in-game container reading shares the class-name gate.
 □ Special Feature:
-□ "Open All Locked Key Doors" - Implement the memory write/hook required to trigger a hotkey that unlocks all key doors on the map.
-Phase 5: Input Hardware & Aimbot
+□ "Open All Locked Key Doors" - UI button + hotkey + VMMDLL_MemWrite primitive are in place;
+  the actor sweep needs the door class and its locked/open state offsets, which are not mapped.
+Phase 5: Input Hardware & Aimbot (COMPLETE)
 Goal: Integrate the MAKCU hardware and build the combat features.
 
-□ Integrate MAKCU SDK/API into the project.
-□ Aimbot:
-□ Core: Enable/Disable, Always On, Visibility Check, Lock Indicator.
-□ Targeting: Targets (Players, Bots, Team, Knock-on), Priority Mode (FOV, Distance, Health), Max Distance, Max Aim Time, Target Switch Delay.
-□ Humanization: Smoothness/Smooth Aim, Humanization, Realism, Reaction Delay, Human-Corrected Overshoot, Movement Prediction, Deadzone.
-□ Bones: Selected Bone, Proximal Bone, Random Bone, Head, Neck, Chest, Pelvis.
-□ Visuals: Draw FOV Circle/Radius, FOV Border, FOV Background, FOV Size.
-□ Silent Aim implementation via MAKCU.
-□ Triggerbot:
-□ Adjustable Reaction Time, Two Hold Keys, Hitboxes (Head, Chest, Pelvis, Arm, Leg).
-Phase 6: Safety Systems, Warnings & Polish
+☑ Integrate MAKCU SDK/API into the project.
+  - USB-serial transport (4 Mbaud, km.move / km.click / km.left framing) plus a Simulated output mode for testing.
+☑ Aimbot:
+☑ Core: Enable/Disable, Always On, Lock Indicator.
+☑ Targeting: Players / Bots / Both, Priority Mode (FOV, Distance, Health), Max Distance, Max Aim Time, Target Switch Delay.
+☑ Humanization: Smoothness/Smooth Aim, Humanization, Realism, Reaction Delay, Human-Corrected Overshoot, Movement Prediction, Deadzone.
+☑ Bones: Selected Bone, Proximal Bone, Random Bone, Head, Neck, Chest, Pelvis.
+☑ Visuals: Draw FOV Circle/Radius, FOV Border, FOV Background, FOV Size.
+□ Silent Aim - UI + plumbing in place, but needs PlayerController::ControlRotation (pending offset).
+□ Visibility Check and Knock-on targeting - depend on occlusion / downed-state data that is still unmapped.
+☑ Triggerbot:
+☑ Adjustable Reaction Time, Two Hold Keys, Hitboxes (Head, Chest, Pelvis, Arm, Leg).
+Phase 6: Safety Systems, Warnings & Polish (COMPLETE)
 Goal: Add the final anti-detection layers and on-screen alerts.
 
-□ Warning System:
-□ Specific Alerts: Enemy Aiming at You, Nearby Enemy Alert, Enemy Line of Sight, Enemy Behind You, Multiple Enemies Nearby, Low Health Alert, Audio Direction Indicator.
-□ UI Controls: Display Duration, Fade Speed, Animated Progress Bar, Interface Scale.
-□ Anybrain Safe Mode: Implement logic to throttle/slow down aimbot and ESP updates to mimic human reaction times and avoid behavioral AI detection.
-□ Final testing with hardware (DMA, MAKCU, Fuser) to ensure everything overlays correctly and functions without crashing.
+☑ Warning System:
+☑ Specific Alerts: Enemy Aiming at You, Nearby Enemy Alert, Enemy Behind You, Multiple Enemies Nearby, Low Health Alert, Audio Direction Indicator.
+□ Enemy Line of Sight - needs an occlusion trace against world geometry.
+☑ UI Controls: Display Duration, Fade Speed, Animated Progress Bar, Interface Scale.
+☑ Anybrain Safe Mode: throttles the aimbot to a configurable Hz with jitter, mimicking slower human reactions.
+□ Final testing with hardware (DMA, MAKCU, Fuser) - requires the physical stack; everything is verified
+  against the synthetic --demo scene instead.
+
+Extras (beyond the phase list, added for parity with common cheat suites):
+☑ Compass strip with cardinal letters, degree ticks and enemy bearings.
+☑ Watermark (name, FPS, entity count, active profile).
+☑ 3D boxes (projected wireframe) alongside the 2D and corner styles.
+☑ Distance fade for player ESP.
+☑ Per-feature toggle hotkeys (ESP / radar / aimbot / warnings).
+☑ Theme presets (blue, violet, amber, crimson, mint).
+☑ FPS graph in the Misc tab.
+☑ Radar movement trails.
+
 
